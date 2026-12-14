@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#170e20"><title>Pantalla · El Concursillo</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/stage-theme.css"><script type="module" src="/stage.js?v=obs-lesson-1"></script><link rel="stylesheet" href="/tutorial-pantalla.css?v=obs-lesson-1"></head>
+<body class="auditorium">
+<main class="stage" aria-label="Pantalla del concurso">
+  <header class="stage-header"><a class="wordmark" href="/"><span class="emblem" aria-hidden="true">?</span> El Concursillo</a><div class="stage-tools"><button id="guided-open" class="secondary" type="button">Tutorial</button><button id="sound" class="secondary" aria-pressed="false">Habilitar audio</button><button id="fullscreen" class="secondary">Pantalla completa</button></div></header>
+  <audio id="music" src="/media/estudio-nocturno.wav" preload="none" loop></audio>
+  <form id="join" class="join">
+    <h1>Entrá a la sala</h1>
+    <label>Código de sala<input name="code" placeholder="AB12CD34" maxlength="8" minlength="8" pattern="[A-Fa-f0-9]{8}" autocapitalize="characters" autocomplete="off" required></label>
+    <button class="gold">Conectar pantalla</button>
+  </form>
+  <p id="connection" role="status" hidden></p>
+  <div id="projection" aria-live="polite"></div>
+  <footer class="stage-footer"><span id="room-label"></span><button id="leave" class="secondary" hidden>Cambiar sala</button></footer>
+</main>
+<aside id="guided-lesson" hidden aria-label="Tutorial de la pantalla del concursante">
+  <div class="lesson-heading">
+    <strong>Tutorial · Partida de ejemplo</strong>
+    <button id="guided-close" class="secondary" type="button">Salir del tutorial</button>
+  </div>
+  <p id="guided-caption"></p>
+  <button id="guided-allow-audio" type="button" class="secondary" hidden>Activar audio del tutorial</button>
+  <audio id="guided-audio" controls preload="none" aria-label="Narración del tutorial">
+    <source src="/media/tutorial-concursante.mp3" type="audio/mpeg">
+  </audio>
+  <a class="lesson-credit" href="https://huggingface.co/rhasspy/piper-voices/blob/main/es/es_ES/sharvard/medium/MODEL_CARD" target="_blank" rel="noopener noreferrer">Voz Sharvard · CC BY 3.0</a>
+</aside>
+</body></html>

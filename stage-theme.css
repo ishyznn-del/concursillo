@@ -1,0 +1,102 @@
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/fonts/bricolage-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+.auditorium {
+  --text: #fff6fb;
+  --muted: #dfc9e6;
+  --line: #62426a;
+  --gold: #ffb1d3;
+  --gold-deep: #e8a8f6;
+  --stage-gradient: linear-gradient(110deg, #ffab87 0%, #ff96c2 53%, #d8adff 100%);
+  font-family: "Bricolage Grotesque", "Trebuchet MS", sans-serif;
+  background: #0e0814;
+}
+.auditorium .stage {
+  background:
+    radial-gradient(ellipse at 14% -12%, #56254c 0%, transparent 57%),
+    radial-gradient(ellipse at 105% 105%, #4b2355 0%, transparent 55%),
+    linear-gradient(155deg, #25142f, #140b1d 62%);
+}
+.auditorium .stage::before {
+  border-color: #da95cf40;
+  background: linear-gradient(125deg, #f69fbb17, transparent 29%, transparent 76%, #cd98ed19);
+}
+.stage-header .wordmark { font-weight: 800; letter-spacing: -.045em; }
+.auditorium .emblem {
+  color: #26102c;
+  background: var(--stage-gradient);
+  box-shadow: 0 0 0 .16em #f49bc735;
+  border: 0;
+  font-family: inherit;
+  font-weight: 800;
+}
+.auditorium :is(.secondary, .join input, #connection) { background: #35213e; border-color: #765079; }
+.auditorium .gold, .auditorium .ladder .active { color: #2b142d; background: var(--stage-gradient); }
+.auditorium :is(.ladder, .join, .result) {
+  border-color: #78547c;
+  background: linear-gradient(150deg, #30203a, #1d1227);
+}
+.auditorium .result.winner { border-color: var(--gold); }
+.auditorium .topic-line span:not(.difficulty-tag) { border-color: #7d5481; background: #3b2848; }
+.auditorium .question-number { font-weight: 660; }
+.auditorium .stage-steps span { background: #5d3e65; }
+.auditorium .stage-steps [data-step="past"] { background: #a96f9c; }
+.auditorium .stage-steps [data-step="active"] { background: var(--stage-gradient); box-shadow: 0 0 .7rem #ff95c76b; }
+.auditorium .question-display {
+  background: linear-gradient(145deg, #452645, #281831 78%);
+  border-color: #b16b9d;
+  border-radius: clamp(.9rem, 1.55cqw, 1.65rem);
+  box-shadow: 0 .7rem 2.8rem #1107149c;
+}
+.question-display h2 { font-weight: 780; letter-spacing: -.035em; line-height: 1.15; }
+.auditorium #question-photo img { border-color: #9d729b; background: #180e22; }
+.auditorium .answer { border-color: #815883; background: linear-gradient(125deg, #3b2947, #251832); font-weight: 610; }
+.auditorium .answer .letter { color: #ffd3e5; background: #593859; }
+.auditorium .answer.selected { border-color: #ffb1d3; background: #68364f; }
+.auditorium .answer.right { border-color: #7aebbb; background: #165341; }
+.auditorium .answer.wrong { border-color: #ffadb5; background: #652c45; }
+.auditorium .center-stage h1 { font-family: inherit; font-weight: 800; letter-spacing: -.055em; }
+.stage-aid {
+  display: grid; justify-items: center; align-content: start; gap: .26em;
+  padding: .48em .3em; min-width: 0; text-align: center; line-height: 1.15;
+  border: 1px solid #75507b; border-radius: .63em; background: #382444;
+}
+.stage-aid .aid-label { font-weight: 650; overflow-wrap: anywhere; }
+.stage-aid.used { opacity: .52; }
+.stage-aid.used .aid-label { text-decoration: line-through; }
+.aid-icon {
+  position: relative; display: grid; place-items: center; width: 1.65em; height: 1.65em;
+  border-radius: 50%; border: 1px solid currentColor; color: #ffb69d; background: #21132c;
+  font: 700 1.27em/1 "Segoe UI Symbol", system-ui, sans-serif;
+}
+[data-aid="shield"] .aid-icon { color: #fcb1d8; }
+[data-aid="shield"] .aid-icon::before {
+  content: ""; width: .85em; height: .92em; background: currentColor;
+  clip-path: polygon(50% 0, 97% 17%, 90% 63%, 76% 83%, 50% 100%, 24% 83%, 10% 63%, 3% 17%);
+}
+.stage-aid.armed, .auditorium .topic-line .shield-status { border-color: #ffacd1; background: #68324f; }
+[data-aid="browser"] .aid-icon { color: #a8ebd0; }
+[data-aid="browser"] .aid-icon::before {
+  content: ""; width: .91em; height: .72em; border: 1px solid currentColor;
+  border-radius: .13em; background: linear-gradient(currentColor, currentColor) top .16em left / 100% 1px no-repeat;
+}
+[data-aid="retry"] .aid-icon { color: #dcc4ff; }
+.search-clock {
+  display: flex; align-items: center; justify-content: space-between; gap: .6rem;
+  margin-bottom: .55rem; border: 1px solid #9d74ae; border-radius: .75rem;
+  padding: .32em .72em; color: #ffe4f6; background: linear-gradient(120deg, #4c2657, #2d2049);
+  font-size: clamp(.86rem, 1.55cqw, 1.6rem); font-weight: 700;
+}
+.search-clock strong {
+  color: #ffbdab; font-size: 1.35em; font-weight: 800; font-variant-numeric: tabular-nums;
+}
+.search-clock[data-expired="true"] { border-color: #d27d98; background: #54263b; }
+.stage-sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
