@@ -38,9 +38,11 @@
 .admin-page .gold:disabled { filter: saturate(.35); }
 .admin-page .secondary { background: #2c2036; }
 .admin-page :is(input, select, textarea) { background: #180f20; border-color: #684c70; }
-.admin-page :is(.sound-switch, .volume-control, .choice-card) { background: #22172d; }
+.admin-page :is(.sound-switch, .volume-control, .choice-card, .admin-search-clock) { background: #22172d; }
+.admin-page .admin-search-clock { border-color: #825c86; }
+.admin-page .admin-search-clock[data-expired="true"] { border-color: #a9526c; background: #472034; }
 .admin-page .choice-card:has(:checked),
-.admin-page .volume-shortcuts button[aria-pressed="true"] { background: #4a2646; border-color: var(--gold); color: var(--gold); }
+.admin-page :is(#admin-sound, [data-test-sfx], .volume-shortcuts button)[aria-pressed="true"] { background: #4a2646; border-color: var(--gold); color: var(--gold); }
 .admin-page .tabs {
   background: #1d1425f5;
   border-color: #573d5c;

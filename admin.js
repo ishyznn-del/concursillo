@@ -1,9 +1,15 @@
 import { $, aids, api, e, letters, money, outcomes, phases, watchRoom } from './shared.js';
 import { displayPhoto, googleImages, questionPhotos } from './photos.js';
+import { createCueSync, createSfx } from './sfx.js';
 
 let workspace, room, stopWatching, busy = false, editId = null;
 let tab = 'control';
 let liveTab = 'play';
+const sfx = createSfx();
+const cueSync = createCueSync(sfx);
+let adminSound = false;
+let adminClockTimer = 0;
+let manualSuspense = false;
 const notice = $('#notice');
 function message(text, error = false) {
   notice.hidden = !text;
@@ -174,8 +180,80 @@ async function task(fn) {
     if (error.status === 401 && !$('#app').hidden) showLogin();
   } finally { busy = false; }
 }
+function adminSnapshot(loadedRoom) {
+  const data = loadedRoom?.data;
+  if (!data) return null;
+  const round = data.rounds[data.current];
+  const q = round?.questions?.[round.pos];
+  return {
+    curtain: Boolean(data.curtain),
+    phase: data.phase,
+    turn: data.current,
+    pos: round?.pos ?? 0,
+    questionText: q?.text,
+    selected: data.selected ?? null,
+    outcome: data.outcome ?? null,
+    retryTriggered: Boolean(round?.used?.includes('retry') && data.selected === null),
+    hiddenCount: data.hidden?.length ?? 0,
+    searchUntil: data.searchUntil
+  };
+}
+
+function syncAdminSound({ allowOneShot = true } = {}) {
+  manualSuspense = false;
+  cueSync.update(adminSnapshot(room), { canPlay: adminSound, allowOneShot });
+}
+
+async function toggleAdminSound(forceEnable) {
+  const next = forceEnable === undefined ? !adminSound : Boolean(forceEnable);
+  if (next) {
+    adminSound = true;
+    await sfx.unlock();
+    syncAdminSound({ allowOneShot: false });
+  } else {
+    adminSound = false;
+    manualSuspense = false;
+    sfx.mute();
+    syncAdminSound({ allowOneShot: false });
+  }
+  const button = $('#admin-sound');
+  if (button) {
+    button.setAttribute('aria-pressed', String(adminSound));
+    button.textContent = adminSound ? 'Silenciar audio' : 'Habilitar audio';
+  }
+  const suspenseTest = $('[data-test-sfx="suspense"]');
+  if (suspenseTest) suspenseTest.setAttribute('aria-pressed', String(manualSuspense));
+}
+
+function updateAdminSearchClock(until) {
+  clearInterval(adminClockTimer);
+  adminClockTimer = 0;
+  const timer = $('#admin-search-clock');
+  if (!timer || typeof until !== 'number') return;
+  const count = timer.querySelector('strong');
+  const label = timer.querySelector('span');
+  const tick = () => {
+    const seconds = Math.min(25, Math.max(0, Math.ceil((until - Date.now()) / 1000)));
+    count.textContent = `00:${String(seconds).padStart(2, '0')}`;
+    if (seconds === 0) {
+      label.textContent = 'Terminó el tiempo de búsqueda';
+      timer.dataset.expired = 'true';
+      clearInterval(adminClockTimer);
+      adminClockTimer = 0;
+    }
+    return seconds;
+  };
+  if (tick() > 0 && room?.data?.phase === 'live') {
+    adminClockTimer = setInterval(tick, 150);
+  }
+}
+
 function showLogin() {
   stopWatching?.();
+  clearInterval(adminClockTimer);
+  adminClockTimer = 0;
+  manualSuspense = false;
+  cueSync.reset();
   $('#app').hidden = true;
   $('#login').hidden = false;
   $('#logout').hidden = true;
@@ -260,6 +338,10 @@ async function catalogPage(page = 1) {
 function renderControl() {
   const data = room?.data;
   if (!data) {
+    clearInterval(adminClockTimer);
+    adminClockTimer = 0;
+    manualSuspense = false;
+    cueSync.reset();
     photoState = undefined;
     const { categories, prizes } = workspace.data;
     const players = workspace.data.players.length ? workspace.data.players : ['Turno 1', 'Turno 2'];
@@ -328,7 +410,7 @@ function renderControl() {
           return action('aid', `${name}${detail ? ` <small>${detail}</small>` : ''}`, { value: key, disabled: used, style: 'secondary aid-option' });
         }).join('')}</div>
         ${data.searchUntil === null ? `<div class="row search-start">${action('startSearch', 'Empezar 25 segundos', { style: 'gold' })}</div>` : ''}
-        ${typeof data.searchUntil === 'number' ? '<p class="muted small">La cuenta de búsqueda ya se envió a la pantalla.</p>' : ''}` : ''}
+        ${typeof data.searchUntil === 'number' ? '<div id="admin-search-clock" class="admin-search-clock"><span>Reloj de búsqueda</span><strong role="timer">00:25</strong></div>' : ''}` : ''}
       ${showing ? `<div class="play-dock"><p class="action-feedback" id="action-feedback" role="status">${open ? choiceLabel : outcomes[data.outcome] ?? ''}</p><div class="play-buttons">
         ${open ? `${action(data.phase === 'paused' ? 'resume' : 'pause', data.phase === 'paused' ? 'Reanudar' : 'Pausar')}${action('reveal', 'Revelar respuesta', { style: 'gold', disabled: data.selected === null })}` : action('next', nextLabel, { style: 'gold' })}
       </div></div><details class="round-tools" ${showRoundTools ? 'open' : ''}><summary>Más controles</summary><div class="row">
@@ -352,10 +434,20 @@ function renderControl() {
             <input type="range" id="music-volume" name="volume" min="0" max="100" value="${audio.volume}">
             <div class="volume-shortcuts" aria-label="Volúmenes rápidos">${[0, 25, 50, 75, 100].map(level => `<button type="button" class="secondary" data-volume="${level}" aria-pressed="${audio.volume === level}">${level}%</button>`).join('')}</div>
           </div>
-          <label class="sound-switch"><span>Efectos<small>Aciertos y errores</small></span><input type="checkbox" name="effects" ${audio.effects ? 'checked' : ''}></label>
+          <label class="sound-switch"><span>Efectos<small>Aciertos, errores y reloj/suspenso</small></span><input type="checkbox" name="effects" ${audio.effects ? 'checked' : ''}></label>
         </fieldset>
         <p id="audio-status" class="muted" role="status">Sincronizado con la sala.</p>
       </form>
+      <div class="sound-test-box">
+        <h3>Efectos en el panel</h3>
+        <p class="muted small">Activá o silenciá el audio desde el botón de arriba o probá cada sonido acá:</p>
+        <div class="sound-test-grid">
+          <button type="button" class="secondary" data-test-sfx="correct">Respuesta correcta</button>
+          <button type="button" class="secondary" data-test-sfx="incorrect">Respuesta incorrecta</button>
+          <button type="button" class="secondary" data-test-sfx="clockTick">Reloj</button>
+          <button type="button" class="secondary" data-test-sfx="suspense" aria-pressed="${manualSuspense}">Suspenso</button>
+        </div>
+      </div>
     </section>
     <section class="panel live-pane" id="live-screen" data-live-pane="screen">
       <h2>Pantalla</h2>
@@ -403,6 +495,8 @@ function renderControl() {
       ${!round.done ? prizesEditor(round) : ''}
     </section>`;
   syncNavigation();
+  updateAdminSearchClock(data.searchUntil);
+  syncAdminSound();
   if (showing) {
     preparePhotos(q, photoKey);
     if (keepPhotoEditor) $('#photo-panel').showModal();
@@ -475,6 +569,7 @@ function updateRoomForm() {
 async function openRoom(code) {
   const loaded = await api('room', { code });
   stopWatching?.();
+  cueSync.reset();
   room = loaded;
   liveTab = 'play';
   localStorage.setItem('concursillo.admin.room', code);
@@ -703,6 +798,32 @@ document.addEventListener('click', event => {
     editId = null;
     await save({ ...workspace.data, questions: workspace.data.questions.filter(q => q.id !== question) });
   });
+  if (button.id === 'admin-sound') {
+    toggleAdminSound().catch(() => message('Este navegador no pudo activar el audio.', true));
+    return;
+  }
+  if (button.dataset.testSfx) {
+    const kind = button.dataset.testSfx;
+    toggleAdminSound(true).then(() => {
+      if (kind === 'suspense') {
+        if (manualSuspense) {
+          manualSuspense = false;
+          sfx.stopSuspense();
+        } else {
+          manualSuspense = true;
+          sfx.startSuspense({ sting: true });
+        }
+        button.setAttribute('aria-pressed', String(manualSuspense));
+      } else {
+        manualSuspense = false;
+        const suspenseBtn = $('[data-test-sfx="suspense"]');
+        if (suspenseBtn) suspenseBtn.setAttribute('aria-pressed', 'false');
+        sfx.stopSuspense();
+        sfx.play(kind);
+      }
+    }).catch(() => message('Este navegador no pudo activar el audio.', true));
+    return;
+  }
   if (button.id === 'new-room') { stopWatching?.(); localStorage.removeItem('concursillo.admin.room'); room = null; renderControl(); }
   if (button.id === 'share') task(async () => {
     const url = new URL(`/pantalla?code=${room.data.code}`, location.origin).href;

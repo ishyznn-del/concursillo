@@ -32,7 +32,9 @@ button:disabled { opacity: .55; cursor: default; }
 .muted, small { color: var(--muted); }
 .small, small { font-size: .83rem; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin-top: .75rem; }
-.toolbar { background: #0c1627; border-bottom: 1px solid var(--line); padding: .7rem max(1rem, calc((100% - 72rem)/2)); display: flex; justify-content: space-between; gap: .5rem; }
+.toolbar { background: #0c1627; border-bottom: 1px solid var(--line); padding: .7rem max(1rem, calc((100% - 72rem)/2)); display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.toolbar-tools { display: flex; align-items: center; justify-content: flex-end; gap: .4rem; flex-wrap: wrap; }
+#admin-sound[aria-pressed="true"], #sound[aria-pressed="true"], [data-test-sfx][aria-pressed="true"] { border-color: var(--gold); background: #443822; color: var(--gold); }
 .wordmark { display: inline-flex; align-items: center; gap: .7em; text-decoration: none; font-weight: 800; letter-spacing: .015em; }
 .emblem {
   display: inline-grid; place-items: center; flex: none; width: 2em; aspect-ratio: 1; border: 1px solid var(--gold-deep);
@@ -348,6 +350,15 @@ progress { width: 100%; height: .45rem; display: block; margin: .6rem 0; accent-
 .volume-shortcuts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .3rem; }
 .volume-shortcuts button { padding-inline: 0; font-size: .84rem; }
 .volume-shortcuts button[aria-pressed="true"] { border-color: var(--gold); background: #443822; color: var(--gold); }
+.admin-search-clock {
+  display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-top: .65rem;
+  padding: .55rem .8rem; border: 1px solid #6b5438; border-radius: .65rem; background: #172338; font-weight: 650;
+}
+.admin-search-clock strong { color: var(--gold); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.admin-search-clock[data-expired="true"] { border-color: #8b4a5e; background: #361c29; }
+.sound-test-box { margin-top: 1.15rem; padding-top: .95rem; border-top: 1px solid var(--line); }
+.sound-test-box h3 { margin-top: 0; }
+.sound-test-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin-top: .65rem; }
 #question-panel summary { min-height: 46px; padding-block: .65rem; }
 #live-question-status:empty { display: none; }
 #live-question-status:not(:empty) { margin-top: .65rem; }
@@ -358,7 +369,7 @@ progress { width: 100%; height: .45rem; display: block; margin: .6rem 0; accent-
 @media (max-width: 760px) {
   .admin-in-room .console { padding: .6rem .6rem calc(5rem + env(safe-area-inset-bottom)); }
   .admin-in-room .toolbar { padding-block: .35rem; }
-  .admin-in-room .toolbar button { min-height: 42px; font-size: .8rem; }
+  .admin-in-room .toolbar :is(button, .button) { min-height: 40px; font-size: .8rem; padding: .4rem .7rem; }
   .admin-page .tabs.live-nav {
     position: fixed; top: auto; bottom: 0; inset-inline: 0; margin: 0; gap: .2rem;
     padding: .35rem max(.35rem, env(safe-area-inset-right)) max(.35rem, env(safe-area-inset-bottom)) max(.35rem, env(safe-area-inset-left));

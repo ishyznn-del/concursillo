@@ -36,6 +36,7 @@
   font-weight: 800;
 }
 .auditorium :is(.secondary, .join input, #connection) { background: #35213e; border-color: #765079; }
+.auditorium #sound[aria-pressed="true"] { background: #4a2646; border-color: var(--gold); color: var(--gold); }
 .auditorium .gold, .auditorium .ladder .active { color: #2b142d; background: var(--stage-gradient); }
 .auditorium :is(.ladder, .join, .result) {
   border-color: #78547c;

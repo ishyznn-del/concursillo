@@ -1,20 +1,42 @@
 import { $, aids, api, e, letters, money, outcomes, watchRoom } from './shared.js';
 import { displayPhoto, questionPhotos } from './photos.js';
 import { installLesson } from './tutorial-pantalla.js?v=obs-lesson-1';
+import { createCueSync, createSfx } from './sfx.js';
 
-let code = '', state, version = 0, stopWatching, audio, sound = false, localMute = false;
+let code = '', state, version = 0, stopWatching, sound = false, localMute = false;
 let generation = 0;
 let lessonActive = false;
 let searchClock = 0, clockOffset = 0;
 const channel = new URLSearchParams(location.search).get('obs');
 const projection = $('#projection');
 const music = $('#music');
+const sfx = createSfx();
+const cueSync = createCueSync(sfx);
 music.volume = .36;
+function canPlayEffects() {
+  return sound && !lessonActive && state?.audio?.effects !== false;
+}
+function stageSnapshot(room) {
+  if (!room) return null;
+  return {
+    curtain: Boolean(room.curtain),
+    phase: room.phase,
+    turn: room.turn,
+    pos: room.pos,
+    questionText: room.question?.text,
+    selected: room.selected ?? null,
+    outcome: room.outcome ?? null,
+    effect: room.effect ?? '',
+    hiddenCount: room.hidden?.length ?? 0,
+    searchUntil: room.searchUntil
+  };
+}
 function syncAudio() {
   const settings = state?.audio;
   music.volume = (settings?.volume ?? 36) / 100;
   if (lessonActive || !state || localMute || settings?.music === false) music.pause();
   else if (music.paused) music.play().catch(() => {});
+  cueSync.update(stageSnapshot(state), { canPlay: canPlayEffects(), clockOffset, allowOneShot: false });
 }
 function connection(text) { $('#connection').hidden = !text; $('#connection').textContent = text; }
 function showSearchClock(until) {
@@ -33,24 +55,6 @@ function showSearchClock(until) {
     return seconds;
   };
   if (tick() > 0) searchClock = setInterval(tick, 150);
-}
-function chord(kind) {
-  if (!sound || state?.audio?.effects === false || !audio || audio.state !== 'running') return;
-  const notes = { correct: [392, 523.25, 659.25], incorrect: [293.66, 196, 146.83], shielded: [329.63, 440, 523.25], start: [220, 329.63, 440], retry: [330, 330] }[kind];
-  if (!notes) return;
-  notes.forEach((frequency, index) => {
-    const t = audio.currentTime + index * 0.13;
-    const oscillator = audio.createOscillator();
-    const gain = audio.createGain();
-    oscillator.type = kind === 'incorrect' ? 'triangle' : 'sine';
-    oscillator.frequency.value = frequency;
-    gain.gain.setValueAtTime(0.001, t);
-    gain.gain.exponentialRampToValueAtTime(0.19, t + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-    oscillator.connect(gain).connect(audio.destination);
-    oscillator.start(t);
-    oscillator.stop(t + 0.36);
-  });
 }
 async function showPhoto(question) {
   const frame = $('#question-photo');
@@ -97,11 +101,9 @@ function render(room, replay, lesson = false) {
     const title = solo ? 'Resultado final' : room.winner ? `Gana el turno ${room.winner}` : 'Empate';
     projection.innerHTML = `<section class="center-stage final-stage fade"><h1>${title}</h1>
       <div class="result-grid ${solo ? 'solo' : ''}">${room.results.map(r => `<article class="result ${r.turn === room.winner ? 'winner' : ''}">${solo ? '' : `<h2>Turno ${r.turn}</h2>`}<strong>${money(r.points)}</strong><p>puntos · ${r.correct} ${r.correct === 1 ? 'acierto' : 'aciertos'}</p></article>`).join('')}</div></section>`;
-    if (replay) chord('correct');
     return;
   }
   const q = room.question;
-  const change = room.outcome || (room.effect === 'retry' && room.hidden.length ? 'retry' : '');
   const status = room.phase === 'paused' ? 'En pausa' : outcomes[room.outcome] ?? '';
   const effectText = { half: '50/50 activado', retry: 'Segunda oportunidad' };
   projection.innerHTML = `
@@ -138,7 +140,6 @@ function render(room, replay, lesson = false) {
   if (active) ladder.scrollTop += Math.max(0, active.getBoundingClientRect().bottom - ladder.getBoundingClientRect().bottom);
   if (room.photos !== false) showPhoto(q);
   if (!lesson) showSearchClock(room.searchUntil);
-  if (replay) chord(change || 'start');
 }
 async function refresh(expected = generation) {
   const started = Date.now();
@@ -149,12 +150,11 @@ async function refresh(expected = generation) {
     const next = response.room;
     const { audio: nextAudio, ...stage } = next;
     const { audio: previousAudio, ...previousStage } = state ?? {};
-    const changedQuestion = state?.turn !== next.turn || state?.pos !== next.pos || state?.question?.text !== next.question?.text;
-    const replay = changedQuestion || state?.outcome !== next.outcome || state?.phase !== 'final' && next.phase === 'final' || state?.effect !== next.effect && next.effect === 'retry';
     state = next;
     version = response.version;
-    if (!lessonActive && JSON.stringify(stage) !== JSON.stringify(previousStage)) render(state, replay);
+    if (!lessonActive && JSON.stringify(stage) !== JSON.stringify(previousStage)) render(state, false);
     if (JSON.stringify(nextAudio) !== JSON.stringify(previousAudio)) syncAudio();
+    else cueSync.update(stageSnapshot(state), { canPlay: canPlayEffects(), clockOffset, allowOneShot: !lessonActive });
   }
   connection('');
 }
@@ -162,6 +162,7 @@ async function join(value) {
   const ticket = ++generation;
   stopWatching?.();
   clearInterval(searchClock);
+  cueSync.reset();
   code = value.toUpperCase();
   state = null;
   syncAudio();
@@ -193,6 +194,7 @@ $('#leave').addEventListener('click', () => {
   generation++;
   stopWatching?.();
   clearInterval(searchClock);
+  cueSync.reset();
   code = '';
   state = null;
   syncAudio();
@@ -206,18 +208,29 @@ $('#leave').addEventListener('click', () => {
 $('#sound').addEventListener('click', async () => {
   try {
     if (!sound) {
-      audio ??= new AudioContext();
       localMute = false;
+      sound = true;
       syncAudio();
-      await audio.resume();
+      await sfx.unlock();
+      cueSync.update(stageSnapshot(state), { canPlay: canPlayEffects(), clockOffset, allowOneShot: false });
     } else {
       localMute = true;
+      sound = false;
       syncAudio();
+      sfx.mute();
+      cueSync.update(stageSnapshot(state), { canPlay: false, clockOffset, allowOneShot: false });
     }
-    sound = !sound;
     $('#sound').setAttribute('aria-pressed', String(sound));
     $('#sound').textContent = sound ? 'Silenciar audio aquí' : 'Habilitar audio';
-  } catch { music.pause(); connection('Este navegador no pudo reproducir la música.'); }
+  } catch {
+    sound = false;
+    localMute = true;
+    music.pause();
+    sfx.mute();
+    $('#sound').setAttribute('aria-pressed', 'false');
+    $('#sound').textContent = 'Habilitar audio';
+    connection('Este navegador no pudo reproducir la música.');
+  }
 });
 $('#fullscreen').addEventListener('click', async () => {
   try {
@@ -233,6 +246,7 @@ const lesson = installLesson({
     const resumeMusic = !music.paused;
     lessonActive = true;
     music.pause();
+    cueSync.update(stageSnapshot(state), { canPlay: false, clockOffset, allowOneShot: false });
     projection.setAttribute('aria-live', 'off');
     return resumeMusic;
   },
@@ -242,6 +256,7 @@ const lesson = installLesson({
     if (state) render(state, false);
     else projection.replaceChildren();
     if (resumeMusic) syncAudio();
+    else cueSync.update(stageSnapshot(state), { canPlay: canPlayEffects(), clockOffset, allowOneShot: false });
   }
 });
 
