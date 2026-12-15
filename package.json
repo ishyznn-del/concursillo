@@ -9,5 +9,9 @@
   "author": "",
   "license": "ISC",
   "description": "",
-  "private": "true"
+  "private": "true",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0"
+  }
 }
+
